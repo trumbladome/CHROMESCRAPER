@@ -1,0 +1,71 @@
+{
+  "manifest_version": 3,
+  "name": "StepTwo Gallery Scraper",
+  "version": "2.0.0",
+  "description": "Professional-grade Chrome extension for scraping image galleries with AI-powered pattern recognition and automated batch processing",
+  "author": "StepTwo",
+  "homepage_url": "https://github.com/johnsonskyrme-sys/steptwo",
+  
+  "permissions": [
+    "activeTab",
+    "storage",
+    "tabs",
+    "downloads",
+    "scripting",
+    "notifications"
+  ],
+  
+  "host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  
+  "background": {
+    "service_worker": "background/service-worker-modern.js"
+  },
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'; worker-src 'self';"
+  },
+  
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": [
+        "content/robust-helpers.js",
+        "content/content-utilities.js",
+        "content/scraper.js",
+        "content/macro-system.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  
+  "action": {
+    "default_popup": "ui/popup.html",
+    "default_title": "StepTwo Gallery Scraper - Extract images from galleries",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  
+  "web_accessible_resources": [
+    {
+      "resources": ["content/*", "lib/*"],
+      "matches": ["http://*/*", "https://*/*"]
+    }
+  ],
+
+  "minimum_chrome_version": "88",
+  "short_name": "StepTwo"
+}

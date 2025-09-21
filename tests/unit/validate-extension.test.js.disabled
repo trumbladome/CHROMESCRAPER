@@ -1,0 +1,182 @@
+/**
+ * Test suite for Extension Validation Script
+ */
+
+import fs from 'fs';
+import path from 'path';
+
+describe('ExtensionValidator', () => {
+  let ExtensionValidator;
+  let validator;
+  let originalConsoleLog;
+
+  beforeAll(async () => {
+    // Dynamic import to avoid import.meta issues
+    const module = await import('../../scripts/validate-extension.js');
+    ExtensionValidator = module.default;
+  });
+
+  beforeEach(() => {
+    validator = new ExtensionValidator();
+
+    // Mock console.log to capture output
+    originalConsoleLog = console.log;
+    console.log = jest.fn();
+  });
+
+  afterEach(() => {
+    console.log = originalConsoleLog;
+  });
+
+  describe('Validator Initialization', () => {
+    test('should initialize with empty arrays', () => {
+      expect(validator.issues).toEqual([]);
+      expect(validator.warnings).toEqual([]);
+      expect(validator.passed).toEqual([]);
+    });
+  });
+
+  describe('File Checking', () => {
+    test('should check if files exist correctly', () => {
+      // Test with files that should exist
+      expect(validator.fileExists('manifest.json')).toBe(true);
+      expect(validator.fileExists('package.json')).toBe(true);
+
+      // Test with files that shouldn't exist
+      expect(validator.fileExists('nonexistent-file.xyz')).toBe(false);
+    });
+  });
+
+  describe('Logging Methods', () => {
+    test('should add issues correctly', () => {
+      validator.addIssue('Test issue');
+      expect(validator.issues).toContain('Test issue');
+      expect(console.log).toHaveBeenCalledWith('❌ Test issue');
+    });
+
+    test('should add warnings correctly', () => {
+      validator.addWarning('Test warning');
+      expect(validator.warnings).toContain('Test warning');
+      expect(console.log).toHaveBeenCalledWith('⚠️ Test warning');
+    });
+
+    test('should add passed items correctly', () => {
+      validator.addPassed('Test passed');
+      expect(validator.passed).toContain('Test passed');
+      expect(console.log).toHaveBeenCalledWith('✅ Test passed');
+    });
+  });
+
+  describe('Manifest Validation', () => {
+    test('should validate manifest.json structure', () => {
+      validator.validateManifest();
+
+      // Should have found required fields
+      expect(validator.passed.some(item => item.includes('manifest.manifest_version is present'))).toBe(true);
+      expect(validator.passed.some(item => item.includes('manifest.name is present'))).toBe(true);
+      expect(validator.passed.some(item => item.includes('manifest.version is present'))).toBe(true);
+    });
+
+    test('should check for Manifest V3', () => {
+      validator.validateManifest();
+
+      expect(validator.passed.some(item => item.includes('Using Manifest V3'))).toBe(true);
+    });
+
+    test('should validate icon files exist', () => {
+      validator.validateManifest();
+
+      // Should find all icon files
+      expect(validator.passed.some(item => item.includes('Icon 16x16 exists'))).toBe(true);
+      expect(validator.passed.some(item => item.includes('Icon 32x32 exists'))).toBe(true);
+      expect(validator.passed.some(item => item.includes('Icon 48x48 exists'))).toBe(true);
+      expect(validator.passed.some(item => item.includes('Icon 128x128 exists'))).toBe(true);
+    });
+  });
+
+  describe('File Structure Validation', () => {
+    test('should validate directory structure', () => {
+      validator.validateFileStructure();
+
+      // Should find all expected directories
+      const expectedDirs = ['background', 'content', 'ui', 'icons', 'lib'];
+      expectedDirs.forEach(dir => {
+        expect(validator.passed.some(item => item.includes(`Directory ${dir}/ exists`))).toBe(true);
+      });
+    });
+
+    test('should validate expected files', () => {
+      validator.validateFileStructure();
+
+      expect(validator.passed.some(item => item.includes('File README.md exists'))).toBe(true);
+      expect(validator.passed.some(item => item.includes('File package.json exists'))).toBe(true);
+    });
+  });
+
+  describe('Full Validation Run', () => {
+    test('should run complete validation successfully', () => {
+      const success = validator.run();
+
+      // Extension should pass validation
+      expect(success).toBe(true);
+      expect(validator.issues.length).toBe(0);
+    });
+
+    test('should provide comprehensive report', () => {
+      validator.run();
+
+      // Should have multiple passed checks
+      expect(validator.passed.length).toBeGreaterThan(15);
+
+      // Should have validation output
+      expect(console.log).toHaveBeenCalledWith(expect.stringContaining('Starting StepTwo Extension Validation'));
+    });
+  });
+
+  describe('Error Handling', () => {
+    test('should handle missing manifest gracefully', () => {
+      // Mock fs.existsSync to return false for manifest
+      const originalExistsSync = fs.existsSync;
+      jest.spyOn(fs, 'existsSync').mockImplementation((path) => {
+        if (path.includes('manifest.json')) {return false;}
+        return originalExistsSync(path);
+      });
+
+      validator.validateManifest();
+
+      expect(validator.issues.some(item => item.includes('manifest.json not found'))).toBe(true);
+
+      // Restore original function
+      fs.existsSync.mockRestore();
+    });
+
+    test('should handle malformed manifest JSON', () => {
+      // Mock fs.readFileSync to return invalid JSON
+      const originalReadFileSync = fs.readFileSync;
+      jest.spyOn(fs, 'readFileSync').mockImplementation((path, encoding) => {
+        if (path.includes('manifest.json')) {
+          return 'invalid json content {';
+        }
+        return originalReadFileSync(path, encoding);
+      });
+
+      validator.validateManifest();
+
+      expect(validator.issues.some(item => item.includes('Failed to parse manifest.json'))).toBe(true);
+
+      // Restore original function
+      fs.readFileSync.mockRestore();
+    });
+  });
+
+  describe('Performance', () => {
+    test('should complete validation in reasonable time', () => {
+      const start = Date.now();
+      validator.run();
+      const end = Date.now();
+
+      // Should complete in under 5 seconds
+      expect(end - start).toBeLessThan(5000);
+    });
+  });
+});
